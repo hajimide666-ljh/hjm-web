@@ -1,11 +1,9 @@
 <template>
-  <el-scrollbar :height="`${height}px`">
-    <div ref="chartRef"></div>
-  </el-scrollbar>
+  <div ref="chartRef" class="w-full" :class="heightClass"></div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 
 const props = withDefaults(
@@ -18,6 +16,7 @@ const props = withDefaults(
   }
 )
 
+const heightClass = computed(() => (props.height >= 340 ? 'h-85' : 'h-80'))
 const chartRef = ref<HTMLElement | null>(null)
 let instance: echarts.ECharts | null = null
 let resizeObserver: ResizeObserver | null = null

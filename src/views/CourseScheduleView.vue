@@ -1,168 +1,202 @@
 <template>
-  <el-card shadow="never">
-    <el-tabs v-model="activeTab">
-      <el-tab-pane label="本周课程表" name="timetable">
-        <el-space>
-          <el-switch v-model="onlyMine" active-text="仅看我的课表" inactive-text="全部排课" @change="loadSchedules" />
-          <el-button type="primary" size="small" @click="loadSchedules">刷新课表</el-button>
-        </el-space>
-        <el-divider />
-        <el-table :data="timetableRows" border stripe>
-          <el-table-column prop="section" label="节次" width="90" />
-          <el-table-column v-for="day in weekDays" :key="day.val" :label="day.label" min-width="150">
-            <template #default="{ row }">
-              <el-space v-if="row.days[day.val]?.length" direction="vertical" alignment="flex-start" :size="4">
-                <el-tag v-for="s in row.days[day.val]" :key="s.id" type="primary" effect="light">
-                  {{ s.course?.course_name }} · {{ s.classroom }} ({{ s.teacher?.real_name }})
-                </el-tag>
-              </el-space>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
+  <div class="card bg-base-100 shadow border border-base-300">
+    <div class="card-body">
+      <div role="tablist" class="tabs tabs-bordered mb-4">
+        <a role="tab" class="tab" :class="{ 'tab-active': activeTab === 'timetable' }" @click="activeTab = 'timetable'">本周课程表</a>
+        <a role="tab" class="tab" :class="{ 'tab-active': activeTab === 'courses' }" @click="activeTab = 'courses'">课程列表</a>
+        <a v-if="auth.isAdmin" role="tab" class="tab" :class="{ 'tab-active': activeTab === 'schedules' }" @click="activeTab = 'schedules'">排课管理</a>
+        <a v-if="auth.isAdmin" role="tab" class="tab" :class="{ 'tab-active': activeTab === 'enrollments' }" @click="activeTab = 'enrollments'">选课名单</a>
+      </div>
 
-      <el-tab-pane label="课程列表" name="courses">
-        <el-button v-if="auth.isAdmin" type="primary" @click="openCourseDialog()">新增课程</el-button>
-        <el-divider v-if="auth.isAdmin" />
-        <el-table :data="courses" border stripe>
-          <el-table-column prop="course_code" label="课程编号" width="110" />
-          <el-table-column prop="course_name" label="课程名称" min-width="180" />
-          <el-table-column label="主讲教师" width="120">
-            <template #default="{ row }">{{ row.teacher?.real_name }}</template>
-          </el-table-column>
-          <el-table-column label="开课院系" width="180">
-            <template #default="{ row }">{{ row.department?.name }}</template>
-          </el-table-column>
-          <el-table-column prop="semester" label="学期" width="120" />
-          <el-table-column prop="credit" label="学分" width="80" />
-          <el-table-column v-if="auth.isAdmin" label="操作" width="150">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openCourseDialog(row)">编辑</el-button>
-              <el-button link type="danger" @click="removeCourse(row.id)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
+      <div v-if="activeTab === 'timetable'" class="flex flex-col gap-3">
+        <div class="flex items-center gap-3">
+          <label class="label cursor-pointer gap-2">
+            <input v-model="onlyMine" type="checkbox" class="toggle toggle-primary toggle-sm" @change="loadSchedules" />
+            <span class="label-text">{{ onlyMine ? '仅看我的课表' : '全部排课' }}</span>
+          </label>
+          <button class="btn btn-primary btn-xs" @click="loadSchedules">刷新课表</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table table-bordered w-full">
+            <thead>
+              <tr>
+                <th>节次</th>
+                <th v-for="day in weekDays" :key="day.val">{{ day.label }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in timetableRows" :key="row.section">
+                <td class="font-semibold whitespace-nowrap">{{ row.section }}</td>
+                <td v-for="day in weekDays" :key="day.val">
+                  <div v-if="row.days[day.val]?.length" class="flex flex-col gap-1">
+                    <span v-for="s in row.days[day.val]" :key="s.id" class="badge badge-primary badge-soft badge-sm h-auto py-1">
+                      {{ s.course?.course_name }} · {{ s.classroom }} ({{ s.teacher?.real_name }})
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-      <el-tab-pane v-if="auth.isAdmin" label="排课管理" name="schedules">
-        <el-button type="primary" @click="schedDialog = true">新增排课</el-button>
-        <el-divider />
-        <el-table :data="allSchedules" border stripe>
-          <el-table-column label="课程" min-width="160">
-            <template #default="{ row }">{{ row.course?.course_name }}</template>
-          </el-table-column>
-          <el-table-column label="授课教师" width="110">
-            <template #default="{ row }">{{ row.teacher?.real_name }}</template>
-          </el-table-column>
-          <el-table-column label="班级" width="140">
-            <template #default="{ row }">{{ row.class_dept?.name }}</template>
-          </el-table-column>
-          <el-table-column prop="classroom" label="教室" width="120" />
-          <el-table-column label="上课时间" width="160">
-            <template #default="{ row }">周{{ row.day_of_week }} 第{{ row.start_section }}-{{ row.end_section }}节</template>
-          </el-table-column>
-          <el-table-column label="操作" width="100">
-            <template #default="{ row }">
-              <el-button link type="danger" @click="removeSchedule(row.id)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
+      <div v-if="activeTab === 'courses'" class="flex flex-col gap-3">
+        <div v-if="auth.isAdmin">
+          <button class="btn btn-primary btn-sm" @click="openCourseDialog()">新增课程</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table table-zebra w-full">
+            <thead>
+              <tr>
+                <th>课程编号</th>
+                <th>课程名称</th>
+                <th>主讲教师</th>
+                <th>开课院系</th>
+                <th>学期</th>
+                <th>学分</th>
+                <th v-if="auth.isAdmin">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in courses" :key="row.id">
+                <td>{{ row.course_code }}</td>
+                <td class="font-medium">{{ row.course_name }}</td>
+                <td>{{ row.teacher?.real_name }}</td>
+                <td>{{ row.department?.name }}</td>
+                <td>{{ row.semester }}</td>
+                <td>{{ row.credit }}</td>
+                <td v-if="auth.isAdmin" class="flex gap-2">
+                  <button class="btn btn-link btn-xs" @click="openCourseDialog(row)">编辑</button>
+                  <button class="btn btn-link text-error btn-xs" @click="removeCourse(row.id)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-      <el-tab-pane v-if="auth.isAdmin" label="选课名单" name="enrollments">
-        <el-form :inline="true" :model="enrollForm">
-          <el-form-item label="课程">
-            <el-select v-model="enrollForm.course_id" placeholder="选择课程">
-              <el-option v-for="c in courses" :key="c.id" :label="c.course_name" :value="c.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="学生">
-            <el-select v-model="enrollForm.student_id" placeholder="选择学生">
-              <el-option v-for="s in students" :key="s.id" :label="`${s.real_name}(${s.username})`" :value="s.id" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="addEnrollment">添加选课</el-button>
-          </el-form-item>
-        </el-form>
-        <el-table :data="enrollments" border stripe>
-          <el-table-column label="课程" min-width="180">
-            <template #default="{ row }">{{ row.course?.course_name }}</template>
-          </el-table-column>
-          <el-table-column label="学生姓名" width="140">
-            <template #default="{ row }">{{ row.student?.real_name }} ({{ row.student?.username }})</template>
-          </el-table-column>
-          <el-table-column prop="semester" label="学期" width="130" />
-          <el-table-column label="操作" width="100">
-            <template #default="{ row }">
-              <el-button link type="danger" @click="removeEnrollment(row.id)">退选</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
-    </el-tabs>
+      <div v-if="activeTab === 'schedules' && auth.isAdmin" class="flex flex-col gap-3">
+        <div><button class="btn btn-primary btn-sm" @click="schedDialog = true">新增排课</button></div>
+        <div class="overflow-x-auto">
+          <table class="table table-zebra w-full">
+            <thead>
+              <tr>
+                <th>课程</th>
+                <th>授课教师</th>
+                <th>班级</th>
+                <th>教室</th>
+                <th>上课时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in allSchedules" :key="row.id">
+                <td>{{ row.course?.course_name }}</td>
+                <td>{{ row.teacher?.real_name }}</td>
+                <td>{{ row.class_dept?.name }}</td>
+                <td>{{ row.classroom }}</td>
+                <td>周{{ row.day_of_week }} 第{{ row.start_section }}-{{ row.end_section }}节</td>
+                <td><button class="btn btn-link text-error btn-xs" @click="removeSchedule(row.id)">删除</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-    <el-dialog v-model="courseDialog" :title="courseForm.id ? '编辑课程' : '新增课程'" width="520px">
-      <el-form :model="courseForm" label-width="90px">
-        <el-form-item label="课程编码"><el-input v-model="courseForm.course_code" /></el-form-item>
-        <el-form-item label="课程名称"><el-input v-model="courseForm.course_name" /></el-form-item>
-        <el-form-item label="主讲教师">
-          <el-select v-model="courseForm.teacher_id">
-            <el-option v-for="t in teachers" :key="t.id" :label="`${t.real_name}(${t.user_level})`" :value="t.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="开课院系">
-          <el-select v-model="courseForm.dept_id">
-            <el-option v-for="d in departments" :key="d.id" :label="d.name" :value="d.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="学期"><el-input v-model="courseForm.semester" /></el-form-item>
-        <el-form-item label="学分"><el-input-number v-model="courseForm.credit" :min="0.5" :max="10" :step="0.5" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="courseDialog = false">取消</el-button>
-        <el-button type="primary" @click="saveCourse">保存</el-button>
-      </template>
-    </el-dialog>
+      <div v-if="activeTab === 'enrollments' && auth.isAdmin" class="flex flex-col gap-3">
+        <div class="flex flex-wrap gap-2 items-center">
+          <select v-model="enrollForm.course_id" class="select select-bordered select-sm">
+            <option :value="undefined">选择课程</option>
+            <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.course_name }}</option>
+          </select>
+          <select v-model="enrollForm.student_id" class="select select-bordered select-sm">
+            <option :value="undefined">选择学生</option>
+            <option v-for="s in students" :key="s.id" :value="s.id">{{ s.real_name }}({{ s.username }})</option>
+          </select>
+          <button class="btn btn-primary btn-sm" @click="addEnrollment">添加选课</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table table-zebra w-full">
+            <thead>
+              <tr>
+                <th>课程</th>
+                <th>学生姓名</th>
+                <th>学期</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in enrollments" :key="row.id">
+                <td>{{ row.course?.course_name }}</td>
+                <td>{{ row.student?.real_name }} ({{ row.student?.username }})</td>
+                <td>{{ row.semester }}</td>
+                <td><button class="btn btn-link text-error btn-xs" @click="removeEnrollment(row.id)">退选</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
-    <el-dialog v-model="schedDialog" title="新增排课" width="520px">
-      <el-form :model="schedForm" label-width="90px">
-        <el-form-item label="课程">
-          <el-select v-model="schedForm.course_id">
-            <el-option v-for="c in courses" :key="c.id" :label="c.course_name" :value="c.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="授课教师">
-          <el-select v-model="schedForm.teacher_id">
-            <el-option v-for="t in teachers" :key="t.id" :label="t.real_name" :value="t.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="上课班级">
-          <el-select v-model="schedForm.class_dept_id">
-            <el-option v-for="d in departments" :key="d.id" :label="d.name" :value="d.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="教室"><el-input v-model="schedForm.classroom" placeholder="如 信工楼A301" /></el-form-item>
-        <el-form-item label="星期">
-          <el-select v-model="schedForm.day_of_week">
-            <el-option v-for="d in weekDays" :key="d.val" :label="d.label" :value="d.val" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="开始节次"><el-input-number v-model="schedForm.start_section" :min="1" :max="12" /></el-form-item>
-        <el-form-item label="结束节次"><el-input-number v-model="schedForm.end_section" :min="1" :max="12" /></el-form-item>
-        <el-form-item label="学期"><el-input v-model="schedForm.semester" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="schedDialog = false">取消</el-button>
-        <el-button type="primary" @click="saveSchedule">保存</el-button>
-      </template>
-    </el-dialog>
-  </el-card>
+    <dialog class="modal" :class="{ 'modal-open': courseDialog }">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-3">{{ courseForm.id ? '编辑课程' : '新增课程' }}</h3>
+        <div class="flex flex-col gap-2">
+          <input v-model="courseForm.course_code" class="input input-bordered w-full" placeholder="课程编码" />
+          <input v-model="courseForm.course_name" class="input input-bordered w-full" placeholder="课程名称" />
+          <select v-model="courseForm.teacher_id" class="select select-bordered w-full">
+            <option v-for="t in teachers" :key="t.id" :value="t.id">{{ t.real_name }}({{ t.user_level }})</option>
+          </select>
+          <select v-model="courseForm.dept_id" class="select select-bordered w-full">
+            <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+          </select>
+          <input v-model="courseForm.semester" class="input input-bordered w-full" placeholder="学期" />
+          <input v-model.number="courseForm.credit" type="number" step="0.5" class="input input-bordered w-full" placeholder="学分" />
+        </div>
+        <div class="modal-action">
+          <button class="btn" @click="courseDialog = false">取消</button>
+          <button class="btn btn-primary" @click="saveCourse">保存</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="modal" :class="{ 'modal-open': schedDialog }">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-3">新增排课</h3>
+        <div class="flex flex-col gap-2">
+          <select v-model="schedForm.course_id" class="select select-bordered w-full">
+            <option :value="undefined">选择课程</option>
+            <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.course_name }}</option>
+          </select>
+          <select v-model="schedForm.teacher_id" class="select select-bordered w-full">
+            <option :value="undefined">授课教师</option>
+            <option v-for="t in teachers" :key="t.id" :value="t.id">{{ t.real_name }}</option>
+          </select>
+          <select v-model="schedForm.class_dept_id" class="select select-bordered w-full">
+            <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+          </select>
+          <input v-model="schedForm.classroom" class="input input-bordered w-full" placeholder="教室如 信工楼A301" />
+          <select v-model="schedForm.day_of_week" class="select select-bordered w-full">
+            <option v-for="d in weekDays" :key="d.val" :value="d.val">{{ d.label }}</option>
+          </select>
+          <div class="grid grid-cols-2 gap-2">
+            <input v-model.number="schedForm.start_section" type="number" min="1" max="12" class="input input-bordered" placeholder="开始节次" />
+            <input v-model.number="schedForm.end_section" type="number" min="1" max="12" class="input input-bordered" placeholder="结束节次" />
+          </div>
+          <input v-model="schedForm.semester" class="input input-bordered w-full" placeholder="学期" />
+        </div>
+        <div class="modal-action">
+          <button class="btn" @click="schedDialog = false">取消</button>
+          <button class="btn btn-primary" @click="saveSchedule">保存</button>
+        </div>
+      </div>
+    </dialog>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/toast'
 import { courseApi } from '@/api/course'
 import { userApi } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
@@ -287,33 +321,33 @@ async function saveCourse() {
   } else {
     await courseApi.createCourse(courseForm)
   }
-  ElMessage.success('课程保存成功')
+  toast.success('课程保存成功')
   courseDialog.value = false
   await loadAll()
 }
 
 async function removeCourse(id: number) {
   await courseApi.deleteCourse(id)
-  ElMessage.success('已删除课程')
+  toast.success('已删除课程')
   await loadAll()
 }
 
 async function saveSchedule() {
   await courseApi.createSchedule(schedForm)
-  ElMessage.success('排课成功')
+  toast.success('排课成功')
   schedDialog.value = false
   await loadSchedules()
 }
 
 async function removeSchedule(id: number) {
   await courseApi.deleteSchedule(id)
-  ElMessage.success('已删除排课')
+  toast.success('已删除排课')
   await loadSchedules()
 }
 
 async function addEnrollment() {
   if (!enrollForm.course_id || !enrollForm.student_id) {
-    ElMessage.warning('请选择课程和学生')
+    toast.warning('请选择课程和学生')
     return
   }
   await courseApi.createEnrollment({
@@ -321,13 +355,13 @@ async function addEnrollment() {
     student_id: enrollForm.student_id,
     semester: enrollForm.semester
   })
-  ElMessage.success('选课添加成功')
+  toast.success('选课添加成功')
   enrollments.value = await courseApi.listEnrollments()
 }
 
 async function removeEnrollment(id: number) {
   await courseApi.deleteEnrollment(id)
-  ElMessage.success('退选成功')
+  toast.success('退选成功')
   enrollments.value = await courseApi.listEnrollments()
 }
 

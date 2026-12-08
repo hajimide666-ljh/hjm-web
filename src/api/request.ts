@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/toast'
 import type { ApiResponse } from '@/types/api'
 
 const request = axios.create({
@@ -22,7 +22,7 @@ request.interceptors.response.use(
     }
     const res = response.data as ApiResponse<any>
     if (res && typeof res.code === 'number' && res.code !== 0) {
-      ElMessage.error(res.message || '请求失败')
+      toast.error(res.message || '请求失败')
       return Promise.reject(new Error(res.message || '请求失败'))
     }
     return res.data
@@ -37,7 +37,7 @@ request.interceptors.response.use(
         window.location.href = '/login'
       }
     }
-    ElMessage.error(msg)
+    toast.error(msg)
     return Promise.reject(error)
   }
 )

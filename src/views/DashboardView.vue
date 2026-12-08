@@ -1,90 +1,96 @@
 <template>
-  <el-space direction="vertical" fill :size="16">
-    <el-row :gutter="16">
-      <el-col :xs="12" :sm="6">
-        <el-card shadow="hover">
-          <el-statistic title="累计评价总人次" :value="overview.total_records" />
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="6">
-        <el-card shadow="hover">
-          <el-statistic title="全校综合平均分" :value="overview.average_score" :precision="2" />
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="6">
-        <el-card shadow="hover">
-          <el-statistic title="活跃评价任务" :value="overview.active_tasks" />
-        </el-card>
-      </el-col>
-      <el-col :xs="12" :sm="6">
-        <el-card shadow="hover">
-          <el-statistic title="在线硬件终端" :value="overview.online_devices" />
-        </el-card>
-      </el-col>
-    </el-row>
+  <div class="flex flex-col gap-4">
+    <div class="stats stats-vertical lg:stats-horizontal shadow bg-base-100 border border-base-300 w-full">
+      <div class="stat">
+        <div class="stat-title">累计评价总人次</div>
+        <div class="stat-value text-primary">{{ overview.total_records }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-title">全校综合平均分</div>
+        <div class="stat-value text-success">{{ overview.average_score.toFixed(2) }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-title">活跃评价任务</div>
+        <div class="stat-value text-secondary">{{ overview.active_tasks }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-title">在线硬件终端</div>
+        <div class="stat-value text-accent">{{ overview.online_devices }}</div>
+      </div>
+    </div>
 
-    <el-card shadow="never">
-      <el-form :inline="true" :model="filters">
-        <el-form-item label="课程筛选">
-          <el-select v-model="filters.course_id" placeholder="全部课程" clearable>
-            <el-option v-for="c in courses" :key="c.id" :label="c.course_name" :value="c.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="评价阶段">
-          <el-select v-model="filters.stage" placeholder="全部阶段" clearable>
-            <el-option label="随堂评价" value="in_class" />
-            <el-option label="期中评价" value="midterm" />
-            <el-option label="期末评价" value="final" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="互评类型">
-          <el-select v-model="filters.eval_type" placeholder="全部类型" clearable>
-            <el-option label="学生评教" value="student_to_teacher" />
-            <el-option label="教师评学" value="teacher_to_student" />
-            <el-option label="同行评价" value="peer_teacher" />
-            <el-option label="生生互评" value="peer_student" />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="loadData">查询刷新</el-button>
-          <el-button v-if="canExport" type="success" :loading="exporting" @click="handleExport">
-            导出 Excel 统计报表
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    <div class="card bg-base-100 shadow border border-base-300">
+      <div class="card-body py-4">
+        <div class="flex flex-wrap items-end gap-3">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">课程筛选</legend>
+            <select v-model="filters.course_id" class="select select-bordered select-sm w-48">
+              <option value="">全部课程</option>
+              <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.course_name }}</option>
+            </select>
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">评价阶段</legend>
+            <select v-model="filters.stage" class="select select-bordered select-sm w-36">
+              <option value="">全部阶段</option>
+              <option value="in_class">随堂评价</option>
+              <option value="midterm">期中评价</option>
+              <option value="final">期末评价</option>
+            </select>
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">互评类型</legend>
+            <select v-model="filters.eval_type" class="select select-bordered select-sm w-36">
+              <option value="">全部类型</option>
+              <option value="student_to_teacher">学生评教</option>
+              <option value="teacher_to_student">教师评学</option>
+              <option value="peer_teacher">同行评价</option>
+              <option value="peer_student">生生互评</option>
+            </select>
+          </fieldset>
+          <div class="flex gap-2 pb-1">
+            <button class="btn btn-primary btn-sm" @click="loadData">查询刷新</button>
+            <button v-if="canExport" class="btn btn-success btn-sm" :disabled="exporting" @click="handleExport">
+              <span v-if="exporting" class="loading loading-spinner loading-xs"></span>
+              导出 Excel 统计报表
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
 
-    <el-row :gutter="16">
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" header="各课程评价平均分与参评人次（柱状图）">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="card bg-base-100 shadow border border-base-300">
+        <div class="card-body">
+          <h3 class="card-title text-base">各课程评价平均分与参评人次（柱状图）</h3>
           <EChartBox :option="courseBarOption" :height="340" />
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" header="随堂 / 期中 / 期末各阶段均分对比（柱状图）">
+        </div>
+      </div>
+      <div class="card bg-base-100 shadow border border-base-300">
+        <div class="card-body">
+          <h3 class="card-title text-base">随堂 / 期中 / 期末各阶段均分对比（柱状图）</h3>
           <EChartBox :option="stageBarOption" :height="340" />
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <el-row :gutter="16">
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" header="评价得分等级分布（饼图）">
+        </div>
+      </div>
+      <div class="card bg-base-100 shadow border border-base-300">
+        <div class="card-body">
+          <h3 class="card-title text-base">评价得分等级分布（饼图）</h3>
           <EChartBox :option="scorePieOption" :height="320" />
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="never" header="线上网页 vs 教室硬件终端占比（环形图）">
+        </div>
+      </div>
+      <div class="card bg-base-100 shadow border border-base-300">
+        <div class="card-body">
+          <h3 class="card-title text-base">线上网页 vs 教室硬件终端占比（环形图）</h3>
           <EChartBox :option="sourcePieOption" :height="320" />
-        </el-card>
-      </el-col>
-    </el-row>
-  </el-space>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/toast'
 import EChartBox from '@/components/EChartBox.vue'
 import { statsApi } from '@/api/stats'
 import { courseApi } from '@/api/course'
@@ -123,79 +129,41 @@ const charts = ref<ChartStats>({
 const courseBarOption = computed(() => ({
   tooltip: { trigger: 'axis' },
   legend: { data: ['平均分', '参评人次'] },
-  xAxis: {
-    type: 'category',
-    data: charts.value.course_bar.map((i) => i.course_name)
-  },
+  xAxis: { type: 'category', data: charts.value.course_bar.map((i) => i.course_name) },
   yAxis: [
     { type: 'value', name: '平均分', min: 0, max: 100 },
     { type: 'value', name: '人次', minInterval: 1 }
   ],
   series: [
-    {
-      name: '平均分',
-      type: 'bar',
-      data: charts.value.course_bar.map((i) => i.avg_score)
-    },
-    {
-      name: '参评人次',
-      type: 'bar',
-      yAxisIndex: 1,
-      data: charts.value.course_bar.map((i) => i.count)
-    }
+    { name: '平均分', type: 'bar', data: charts.value.course_bar.map((i) => i.avg_score) },
+    { name: '参评人次', type: 'bar', yAxisIndex: 1, data: charts.value.course_bar.map((i) => i.count) }
   ]
 }))
 
 const stageBarOption = computed(() => ({
   tooltip: { trigger: 'axis' },
   legend: { data: ['阶段平均分', '评价数'] },
-  xAxis: {
-    type: 'category',
-    data: charts.value.stage_bar.map((i) => i.label)
-  },
+  xAxis: { type: 'category', data: charts.value.stage_bar.map((i) => i.label) },
   yAxis: [
     { type: 'value', name: '平均分', min: 0, max: 100 },
     { type: 'value', name: '数量', minInterval: 1 }
   ],
   series: [
-    {
-      name: '阶段平均分',
-      type: 'bar',
-      data: charts.value.stage_bar.map((i) => i.avg_score)
-    },
-    {
-      name: '评价数',
-      type: 'bar',
-      yAxisIndex: 1,
-      data: charts.value.stage_bar.map((i) => i.count)
-    }
+    { name: '阶段平均分', type: 'bar', data: charts.value.stage_bar.map((i) => i.avg_score) },
+    { name: '评价数', type: 'bar', yAxisIndex: 1, data: charts.value.stage_bar.map((i) => i.count) }
   ]
 }))
 
 const scorePieOption = computed(() => ({
   tooltip: { trigger: 'item' },
   legend: { bottom: 0 },
-  series: [
-    {
-      name: '得分分布',
-      type: 'pie',
-      radius: '62%',
-      data: charts.value.score_distribution
-    }
-  ]
+  series: [{ name: '得分分布', type: 'pie', radius: '62%', data: charts.value.score_distribution }]
 }))
 
 const sourcePieOption = computed(() => ({
   tooltip: { trigger: 'item' },
   legend: { bottom: 0 },
-  series: [
-    {
-      name: '评价渠道',
-      type: 'pie',
-      radius: ['42%', '68%'],
-      data: charts.value.source_pie
-    }
-  ]
+  series: [{ name: '评价渠道', type: 'pie', radius: ['42%', '68%'], data: charts.value.source_pie }]
 }))
 
 async function loadData() {
@@ -222,7 +190,7 @@ async function handleExport() {
     link.download = 'evaluation_report.xlsx'
     link.click()
     window.URL.revokeObjectURL(url)
-    ElMessage.success('Excel 报表导出成功')
+    toast.success('Excel 报表导出成功')
   } finally {
     exporting.value = false
   }

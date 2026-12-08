@@ -1,87 +1,97 @@
 <template>
-  <el-row :gutter="16">
-    <el-col :xs="24" :md="6">
-      <el-card shadow="never" header="学校 / 学院 / 班级分级">
-        <el-tree
-          :data="deptTree"
-          :props="{ label: 'name', children: 'children' }"
-          default-expand-all
-          @node-click="onDeptSelect"
-        />
-      </el-card>
-    </el-col>
-    <el-col :xs="24" :md="18">
-      <el-card shadow="never">
-        <template #header>
-          <el-row justify="space-between" align="middle">
-            <el-space>
-              <el-input v-model="keyword" placeholder="搜索账号/姓名/校园IC卡号" clearable />
-              <el-button type="primary" @click="loadUsers">搜索</el-button>
-              <el-button @click="resetFilter">重置</el-button>
-            </el-space>
-            <el-button type="success" @click="openUserDialog()">新增用户</el-button>
-          </el-row>
-        </template>
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+    <div class="card bg-base-100 shadow border border-base-300">
+      <div class="card-body">
+        <h3 class="card-title text-base">学校 / 学院 / 班级分级</h3>
+        <ul class="menu menu-sm bg-base-100 w-full p-0">
+          <li v-for="d in departments" :key="d.id">
+            <a :class="{ 'menu-active': selectedDeptId === d.id }" @click="onDeptSelect(d)">
+              <span class="badge badge-ghost badge-xs">{{ d.dept_type }}</span>
+              <span>{{ d.name }}</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
 
-        <el-table :data="users" border stripe>
-          <el-table-column prop="username" label="账号" width="110" />
-          <el-table-column prop="real_name" label="姓名" width="100" />
-          <el-table-column label="角色分级" width="130">
-            <template #default="{ row }">
-              <el-tag :type="roleTagType(row.role?.level)">
-                L{{ row.role?.level }} {{ row.role?.name }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="user_level" label="职称 / 年级" width="110" />
-          <el-table-column label="所属部门" min-width="150">
-            <template #default="{ row }">{{ row.department?.name }}</template>
-          </el-table-column>
-          <el-table-column label="校园IC卡UID" width="130">
-            <template #default="{ row }">
-              <el-tag v-if="row.card_uid" type="warning">{{ row.card_uid }}</el-tag>
-              <el-text v-else type="info">未绑定</el-text>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="140">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openUserDialog(row)">编辑/绑卡</el-button>
-              <el-button v-if="row.id !== 1" link type="danger" @click="removeUser(row.id)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
-    </el-col>
-  </el-row>
+    <div class="card bg-base-100 shadow border border-base-300 lg:col-span-3">
+      <div class="card-body">
+        <div class="flex flex-wrap justify-between gap-2 mb-3">
+          <div class="flex flex-wrap gap-2">
+            <input v-model="keyword" class="input input-bordered input-sm w-56" placeholder="搜索账号/姓名/校园IC卡号" />
+            <button class="btn btn-primary btn-sm" @click="loadUsers">搜索</button>
+            <button class="btn btn-ghost btn-sm" @click="resetFilter">重置</button>
+          </div>
+          <button class="btn btn-success btn-sm" @click="openUserDialog()">新增用户</button>
+        </div>
 
-  <el-dialog v-model="dialogVisible" :title="userForm.id ? '编辑用户与IC卡绑定' : '新增用户'" width="520px">
-    <el-form :model="userForm" label-width="100px">
-      <el-form-item label="登录账号"><el-input v-model="userForm.username" :disabled="Boolean(userForm.id)" /></el-form-item>
-      <el-form-item label="真实姓名"><el-input v-model="userForm.real_name" /></el-form-item>
-      <el-form-item label="登录密码"><el-input v-model="userForm.password" placeholder="新增默认123456，编辑留空不修改" /></el-form-item>
-      <el-form-item label="角色分级">
-        <el-select v-model="userForm.role_id">
-          <el-option v-for="r in roles" :key="r.id" :label="`L${r.level} - ${r.name}`" :value="r.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="所属部门">
-        <el-select v-model="userForm.dept_id">
-          <el-option v-for="d in departments" :key="d.id" :label="d.name" :value="d.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="分级标签"><el-input v-model="userForm.user_level" placeholder="如：教授 / 讲师 / 大三学生" /></el-form-item>
-      <el-form-item label="校园IC卡UID"><el-input v-model="userForm.card_uid" placeholder="8位十六进制如 04D1E2F1" /></el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" @click="saveUser">保存</el-button>
-    </template>
-  </el-dialog>
+        <div class="overflow-x-auto">
+          <table class="table table-zebra w-full">
+            <thead>
+              <tr>
+                <th>账号</th>
+                <th>姓名</th>
+                <th>角色分级</th>
+                <th>职称 / 年级</th>
+                <th>所属部门</th>
+                <th>校园IC卡UID</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in users" :key="row.id">
+                <td class="font-mono text-xs">{{ row.username }}</td>
+                <td class="font-medium">{{ row.real_name }}</td>
+                <td>
+                  <span class="badge badge-sm" :class="roleBadgeClass(row.role?.level)">
+                    L{{ row.role?.level }} {{ row.role?.name }}
+                  </span>
+                </td>
+                <td>{{ row.user_level }}</td>
+                <td>{{ row.department?.name }}</td>
+                <td>
+                  <span v-if="row.card_uid" class="badge badge-warning badge-outline badge-sm">{{ row.card_uid }}</span>
+                  <span v-else class="text-xs opacity-50">未绑定</span>
+                </td>
+                <td class="flex gap-2">
+                  <button class="btn btn-link btn-xs" @click="openUserDialog(row)">编辑/绑卡</button>
+                  <button v-if="row.id !== 1" class="btn btn-link text-error btn-xs" @click="removeUser(row.id)">删除</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <dialog class="modal" :class="{ 'modal-open': dialogVisible }">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-3">{{ userForm.id ? '编辑用户与IC卡绑定' : '新增用户' }}</h3>
+        <div class="flex flex-col gap-2">
+          <input v-model="userForm.username" :disabled="Boolean(userForm.id)" class="input input-bordered w-full" placeholder="登录账号" />
+          <input v-model="userForm.real_name" class="input input-bordered w-full" placeholder="真实姓名" />
+          <input v-model="userForm.password" class="input input-bordered w-full" placeholder="登录密码（新增默认123456，编辑留空不修改）" />
+          <select v-model="userForm.role_id" class="select select-bordered w-full">
+            <option v-for="r in roles" :key="r.id" :value="r.id">L{{ r.level }} - {{ r.name }}</option>
+          </select>
+          <select v-model="userForm.dept_id" class="select select-bordered w-full">
+            <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+          </select>
+          <input v-model="userForm.user_level" class="input input-bordered w-full" placeholder="分级标签（如：教授 / 讲师 / 大三学生）" />
+          <input v-model="userForm.card_uid" class="input input-bordered w-full" placeholder="校园IC卡UID（8位十六进制如 04D1E2F1）" />
+        </div>
+        <div class="modal-action">
+          <button class="btn" @click="dialogVisible = false">取消</button>
+          <button class="btn btn-primary" @click="saveUser">保存</button>
+        </div>
+      </div>
+    </dialog>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { onMounted, reactive, ref } from 'vue'
+import { toast } from '@/utils/toast'
 import { userApi } from '@/api/user'
 import type { SysDepartment, SysRole, SysUser } from '@/types/api'
 
@@ -103,32 +113,15 @@ const userForm = reactive<any>({
   card_uid: ''
 })
 
-const deptTree = computed(() => {
-  const map = new Map<number, any>()
-  const roots: any[] = []
-  for (const d of departments.value) {
-    map.set(d.id, { ...d, children: [] })
-  }
-  for (const d of departments.value) {
-    const node = map.get(d.id)
-    if (d.parent_id && map.has(d.parent_id)) {
-      map.get(d.parent_id).children.push(node)
-    } else {
-      roots.push(node)
-    }
-  }
-  return roots
-})
-
-function roleTagType(level?: number) {
-  if (level === 1) return 'danger'
-  if (level === 2) return 'warning'
-  if (level === 3) return 'success'
-  return 'primary'
+function roleBadgeClass(level?: number) {
+  if (level === 1) return 'badge-error'
+  if (level === 2) return 'badge-warning'
+  if (level === 3) return 'badge-success'
+  return 'badge-primary'
 }
 
-function onDeptSelect(node: any) {
-  selectedDeptId.value = node.id
+function onDeptSelect(dept: SysDepartment) {
+  selectedDeptId.value = dept.id
   loadUsers()
 }
 
@@ -187,14 +180,14 @@ async function saveUser() {
   } else {
     await userApi.createUser(userForm)
   }
-  ElMessage.success('用户信息保存成功')
+  toast.success('用户信息保存成功')
   dialogVisible.value = false
   await loadUsers()
 }
 
 async function removeUser(id: number) {
   await userApi.deleteUser(id)
-  ElMessage.success('已删除用户')
+  toast.success('已删除用户')
   await loadUsers()
 }
 

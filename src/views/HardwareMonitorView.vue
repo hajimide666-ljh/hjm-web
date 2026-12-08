@@ -1,143 +1,171 @@
 <template>
-  <el-space direction="vertical" fill :size="16">
-    <el-card shadow="never" header="教室 ESP8266 硬件终端状态监控">
-      <el-table :data="devices" border stripe>
-        <el-table-column prop="device_code" label="设备编号" width="160" />
-        <el-table-column prop="device_name" label="终端名称" min-width="180" />
-        <el-table-column prop="classroom" label="安装教室" width="120" />
-        <el-table-column label="在线状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.online_status === 1 ? 'success' : 'danger'">
-              {{ row.online_status === 1 ? '在线' : '离线' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="当前绑定评价任务" min-width="200">
-          <template #default="{ row }">{{ row.current_task?.title || '未绑定' }}</template>
-        </el-table-column>
-        <el-table-column label="LED状态屏" width="220">
-          <template #default="{ row }">
-            <el-space>
-              <el-tag :type="ledTagType(row.led_mode)">{{ row.led_mode }}</el-tag>
-              <el-text size="small">{{ row.led_text }}</el-text>
-            </el-space>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="210">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openBindDialog(row)">绑定任务</el-button>
-            <el-button link type="warning" @click="openLedDialog(row)">下发LED指令</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+  <div class="flex flex-col gap-4">
+    <div class="card bg-base-100 shadow border border-base-300">
+      <div class="card-body">
+        <h3 class="card-title text-base">教室 ESP8266 硬件终端状态监控</h3>
+        <div class="overflow-x-auto">
+          <table class="table table-zebra w-full">
+            <thead>
+              <tr>
+                <th>设备编号</th>
+                <th>终端名称</th>
+                <th>安装教室</th>
+                <th>在线状态</th>
+                <th>当前绑定评价任务</th>
+                <th>LED状态屏</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in devices" :key="row.id">
+                <td class="font-mono text-xs">{{ row.device_code }}</td>
+                <td class="font-medium">{{ row.device_name }}</td>
+                <td>{{ row.classroom }}</td>
+                <td>
+                  <span class="badge badge-sm" :class="row.online_status === 1 ? 'badge-success' : 'badge-error'">
+                    {{ row.online_status === 1 ? '在线' : '离线' }}
+                  </span>
+                </td>
+                <td>{{ row.current_task?.title || '未绑定' }}</td>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <span class="badge badge-sm" :class="ledBadgeClass(row.led_mode)">{{ row.led_mode }}</span>
+                    <span class="text-xs opacity-80">{{ row.led_text }}</span>
+                  </div>
+                </td>
+                <td class="flex gap-2">
+                  <button class="btn btn-link btn-xs" @click="openBindDialog(row)">绑定任务</button>
+                  <button class="btn btn-link text-warning btn-xs" @click="openLedDialog(row)">下发LED指令</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
-    <el-card shadow="never" header="USB IC 读卡器 & 壁挂触控终端 MQTT 联调模拟器">
-      <el-row :gutter="16">
-        <el-col :xs="24" :md="12">
-          <el-form :model="simCard" label-width="110px">
-            <el-form-item label="目标硬件终端">
-              <el-select v-model="simCard.device_code">
-                <el-option v-for="d in devices" :key="d.device_code" :label="`${d.classroom} (${d.device_code})`" :value="d.device_code" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="USB IC卡数据">
-              <el-input v-model="simCard.raw_card" placeholder="串口帧 AA550404D1E2F1C6 或卡号 04D1E2F1" />
-            </el-form-item>
-            <el-form-item>
-              <el-space>
-                <el-button type="primary" @click="runSimCard">模拟刷卡鉴权</el-button>
-                <el-button size="small" @click="simCard.raw_card = 'AA550404D1E2F1C6'">填充串口帧(刘同学)</el-button>
-              </el-space>
-            </el-form-item>
-          </el-form>
-        </el-col>
-        <el-col :xs="24" :md="12">
-          <el-form :model="simEval" label-width="110px">
-            <el-form-item label="评价任务">
-              <el-select v-model="simEval.task_id">
-                <el-option v-for="t in tasks" :key="t.id" :label="t.title" :value="t.id" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="被评对象ID">
-              <el-input-number v-model="simEval.target_user_id" :min="1" />
-            </el-form-item>
-            <el-form-item label="触控屏评分">
-              <el-input-number v-model="simEval.quick_score" :min="0" :max="100" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="success" @click="runSimSubmit">模拟触控终端线下提交</el-button>
-            </el-form-item>
-          </el-form>
-        </el-col>
-      </el-row>
-      <el-alert v-if="simResult" :title="simResult" type="info" show-icon :closable="false" />
-    </el-card>
+    <div class="card bg-base-100 shadow border border-base-300">
+      <div class="card-body">
+        <h3 class="card-title text-base">USB IC 读卡器 & 壁挂触控终端 MQTT 联调模拟器</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="flex flex-col gap-2">
+            <select v-model="simCard.device_code" class="select select-bordered select-sm w-full">
+              <option v-for="d in devices" :key="d.device_code" :value="d.device_code">
+                {{ d.classroom }} ({{ d.device_code }})
+              </option>
+            </select>
+            <input v-model="simCard.raw_card" class="input input-bordered input-sm w-full" placeholder="串口帧 AA550404D1E2F1C6 或卡号 04D1E2F1" />
+            <div class="flex gap-2">
+              <button class="btn btn-primary btn-sm" @click="runSimCard">模拟刷卡鉴权</button>
+              <button class="btn btn-outline btn-sm" @click="simCard.raw_card = 'AA550404D1E2F1C6'">填充串口帧(刘同学)</button>
+            </div>
+          </div>
 
-    <el-card shadow="never" header="MQTT 硬件上下行通信日志 (hw_comm_logs)">
-      <el-button size="small" @click="loadAll">刷新日志</el-button>
-      <el-divider />
-      <el-table :data="logs" border stripe>
-        <el-table-column prop="device_code" label="设备号" width="150" />
-        <el-table-column label="方向" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.direction === 'uplink' ? 'primary' : 'success'">
-              {{ row.direction === 'uplink' ? '上行' : '下行' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="msg_type" label="消息类型" width="110" />
-        <el-table-column prop="topic" label="MQTT Topic" min-width="220" />
-        <el-table-column prop="card_uid" label="IC卡UID" width="110" />
-        <el-table-column label="确认状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.ack_status === 'ok' ? 'success' : 'warning'">{{ row.ack_status }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="payload" label="JSON Payload" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="created_at" label="时间" width="180" />
-      </el-table>
-    </el-card>
+          <div class="flex flex-col gap-2">
+            <select v-model="simEval.task_id" class="select select-bordered select-sm w-full">
+              <option v-for="t in tasks" :key="t.id" :value="t.id">{{ t.title }}</option>
+            </select>
+            <div class="grid grid-cols-2 gap-2">
+              <input v-model.number="simEval.target_user_id" type="number" min="1" class="input input-bordered input-sm" placeholder="被评对象ID" />
+              <input v-model.number="simEval.quick_score" type="number" min="0" max="100" class="input input-bordered input-sm" placeholder="触控屏评分" />
+            </div>
+            <div>
+              <button class="btn btn-success btn-sm" @click="runSimSubmit">模拟触控终端线下提交</button>
+            </div>
+          </div>
+        </div>
+        <div v-if="simResult" role="alert" class="alert alert-info alert-soft mt-3 text-xs break-all">
+          <span>{{ simResult }}</span>
+        </div>
+      </div>
+    </div>
 
-    <el-dialog v-model="bindDialog" title="绑定教室评价任务" width="460px">
-      <el-form label-width="90px">
-        <el-form-item label="设备编号"><el-input v-model="bindForm.device_code" disabled /></el-form-item>
-        <el-form-item label="绑定任务">
-          <el-select v-model="bindForm.current_task_id">
-            <el-option v-for="t in tasks" :key="t.id" :label="t.title" :value="t.id" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="bindDialog = false">取消</el-button>
-        <el-button type="primary" @click="saveBind">保存并同步至ESP8266</el-button>
-      </template>
-    </el-dialog>
+    <div class="card bg-base-100 shadow border border-base-300">
+      <div class="card-body">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="card-title text-base">MQTT 硬件上下行通信日志 (hw_comm_logs)</h3>
+          <button class="btn btn-outline btn-xs" @click="loadAll">刷新日志</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table table-zebra table-xs w-full">
+            <thead>
+              <tr>
+                <th>设备号</th>
+                <th>方向</th>
+                <th>消息类型</th>
+                <th>MQTT Topic</th>
+                <th>IC卡UID</th>
+                <th>确认状态</th>
+                <th>JSON Payload</th>
+                <th>时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in logs" :key="row.id">
+                <td class="font-mono">{{ row.device_code }}</td>
+                <td>
+                  <span class="badge badge-xs" :class="row.direction === 'uplink' ? 'badge-primary' : 'badge-success'">
+                    {{ row.direction === 'uplink' ? '上行' : '下行' }}
+                  </span>
+                </td>
+                <td>{{ row.msg_type }}</td>
+                <td class="font-mono">{{ row.topic }}</td>
+                <td class="font-mono">{{ row.card_uid }}</td>
+                <td>
+                  <span class="badge badge-xs" :class="row.ack_status === 'ok' ? 'badge-success' : 'badge-warning'">
+                    {{ row.ack_status }}
+                  </span>
+                </td>
+                <td class="max-w-xs truncate">{{ row.payload }}</td>
+                <td>{{ row.created_at }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
-    <el-dialog v-model="ledDialog" title="下发 LED 状态提示屏控制指令" width="460px">
-      <el-form :model="ledForm" label-width="90px">
-        <el-form-item label="LED模式">
-          <el-select v-model="ledForm.mode">
-            <el-option label="待机蓝灯 (idle)" value="idle" />
-            <el-option label="评价呼吸青灯 (active)" value="active" />
-            <el-option label="成功绿灯 (success)" value="success" />
-            <el-option label="防重黄灯 (warning)" value="warning" />
-            <el-option label="故障红灯 (error)" value="error" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="显示文字"><el-input v-model="ledForm.text" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="ledDialog = false">取消</el-button>
-        <el-button type="primary" @click="sendLED">下发指令</el-button>
-      </template>
-    </el-dialog>
-  </el-space>
+    <dialog class="modal" :class="{ 'modal-open': bindDialog }">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-3">绑定教室评价任务</h3>
+        <div class="flex flex-col gap-2">
+          <input v-model="bindForm.device_code" disabled class="input input-bordered w-full" />
+          <select v-model="bindForm.current_task_id" class="select select-bordered w-full">
+            <option v-for="t in tasks" :key="t.id" :value="t.id">{{ t.title }}</option>
+          </select>
+        </div>
+        <div class="modal-action">
+          <button class="btn" @click="bindDialog = false">取消</button>
+          <button class="btn btn-primary" @click="saveBind">保存并同步至ESP8266</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="modal" :class="{ 'modal-open': ledDialog }">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg mb-3">下发 LED 状态提示屏控制指令</h3>
+        <div class="flex flex-col gap-2">
+          <select v-model="ledForm.mode" class="select select-bordered w-full">
+            <option value="idle">待机蓝灯 (idle)</option>
+            <option value="active">评价呼吸青灯 (active)</option>
+            <option value="success">成功绿灯 (success)</option>
+            <option value="warning">防重黄灯 (warning)</option>
+            <option value="error">故障红灯 (error)</option>
+          </select>
+          <input v-model="ledForm.text" class="input input-bordered w-full" placeholder="LED显示文字" />
+        </div>
+        <div class="modal-action">
+          <button class="btn" @click="ledDialog = false">取消</button>
+          <button class="btn btn-primary" @click="sendLED">下发指令</button>
+        </div>
+      </div>
+    </dialog>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/toast'
 import { hardwareApi } from '@/api/hardware'
 import { evaluationApi } from '@/api/evaluation'
 import type { EvalTask, HwCommLog, HwDevice } from '@/types/api'
@@ -174,12 +202,12 @@ const ledForm = reactive({
   text: '随堂评价进行中-请刷校园卡'
 })
 
-function ledTagType(mode: string) {
-  if (mode === 'success') return 'success'
-  if (mode === 'warning') return 'warning'
-  if (mode === 'error') return 'danger'
-  if (mode === 'active') return 'primary'
-  return 'info'
+function ledBadgeClass(mode: string) {
+  if (mode === 'success') return 'badge-success'
+  if (mode === 'warning') return 'badge-warning'
+  if (mode === 'error') return 'badge-error'
+  if (mode === 'active') return 'badge-primary'
+  return 'badge-ghost'
 }
 
 function openBindDialog(dev: HwDevice) {
@@ -190,7 +218,7 @@ function openBindDialog(dev: HwDevice) {
 
 async function saveBind() {
   await hardwareApi.updateDevice(bindForm.device_code, { current_task_id: bindForm.current_task_id })
-  ElMessage.success('任务已绑定并下发 task_sync')
+  toast.success('任务已绑定并下发 task_sync')
   bindDialog.value = false
   await loadAll()
 }
@@ -204,7 +232,7 @@ function openLedDialog(dev: HwDevice) {
 
 async function sendLED() {
   await hardwareApi.controlLED(ledForm.device_code, { mode: ledForm.mode, text: ledForm.text })
-  ElMessage.success('LED 控制指令已下发')
+  toast.success('LED 控制指令已下发')
   ledDialog.value = false
   await loadAll()
 }
@@ -213,9 +241,9 @@ async function runSimCard() {
   const res = await hardwareApi.simulateCard(simCard)
   simResult.value = `刷卡响应: ${JSON.stringify(res)}`
   if (res.code === 0) {
-    ElMessage.success(`刷卡鉴权成功：${res.real_name} (${res.card_uid})`)
+    toast.success(`刷卡鉴权成功：${res.real_name} (${res.card_uid})`)
   } else {
-    ElMessage.warning(res.message)
+    toast.warning(res.message)
   }
   await loadAll()
 }
@@ -228,9 +256,9 @@ async function runSimSubmit() {
   })
   simResult.value = `线下评价响应: ${JSON.stringify(res)}`
   if (res.code === 0) {
-    ElMessage.success(`线下评价成功，总分：${res.total_score}`)
+    toast.success(`线下评价成功，总分：${res.total_score}`)
   } else {
-    ElMessage.warning(`被系统拦截 [${res.code}]: ${res.message}`)
+    toast.warning(`被系统拦截 [${res.code}]: ${res.message}`)
   }
   await loadAll()
 }

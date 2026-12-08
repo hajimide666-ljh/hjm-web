@@ -1,131 +1,163 @@
 <template>
-  <el-card shadow="never">
-    <el-tabs v-model="activeTab">
-      <el-tab-pane label="待评任务与互评" name="pending">
-        <el-alert
-          title="系统已开启双重防重复提交机制（业务层前置校验 + 数据库联合唯一索引约束），每个评价对象仅可评价一次。"
-          type="info"
-          :closable="false"
-          show-icon
-        />
-        <el-divider />
-        <el-table :data="myTasks" border stripe>
-          <el-table-column prop="title" label="评价任务" min-width="220" />
-          <el-table-column label="关联课程" min-width="160">
-            <template #default="{ row }">{{ row.course?.course_name }}</template>
-          </el-table-column>
-          <el-table-column label="评价阶段" width="110">
-            <template #default="{ row }">
-              <el-tag>{{ stageText(row.stage) }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="互评类型" width="120">
-            <template #default="{ row }">
-              <el-tag type="success">{{ evalTypeText(row.eval_type) }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="可评价对象及状态" min-width="260">
-            <template #default="{ row }">
-              <el-space wrap>
-                <el-button
-                  v-for="t in row.targets || []"
-                  :key="t.user_id"
-                  size="small"
-                  :type="t.submitted ? 'info' : 'primary'"
-                  :disabled="t.submitted"
-                  @click="openEvalDialog(row, t)"
-                >
-                  {{ t.real_name }} ({{ t.submitted ? '已评价' : '立即评价' }})
-                </el-button>
-              </el-space>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
+  <div class="card bg-base-100 shadow border border-base-300">
+    <div class="card-body">
+      <div role="tablist" class="tabs tabs-bordered mb-4">
+        <a role="tab" class="tab" :class="{ 'tab-active': activeTab === 'pending' }" @click="activeTab = 'pending'">待评任务与互评</a>
+        <a role="tab" class="tab" :class="{ 'tab-active': activeTab === 'submitted' }" @click="activeTab = 'submitted'">我提交的评价</a>
+        <a role="tab" class="tab" :class="{ 'tab-active': activeTab === 'received' }" @click="activeTab = 'received'">我收到的评价</a>
+      </div>
 
-      <el-tab-pane label="我提交的评价" name="submitted">
-        <el-table :data="submittedList" border stripe>
-          <el-table-column label="任务名称" min-width="200">
-            <template #default="{ row }">{{ row.task?.title }}</template>
-          </el-table-column>
-          <el-table-column label="被评价人" width="120">
-            <template #default="{ row }">{{ row.target_user?.real_name }}</template>
-          </el-table-column>
-          <el-table-column label="互评类型" width="110">
-            <template #default="{ row }">{{ evalTypeText(row.eval_type) }}</template>
-          </el-table-column>
-          <el-table-column prop="total_score" label="总分" width="90" />
-          <el-table-column label="渠道" width="110">
-            <template #default="{ row }">
-              <el-tag :type="row.source === 'hardware' ? 'warning' : 'primary'">
-                {{ row.source === 'hardware' ? '教室硬件终端' : '线上网页' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="comment" label="评语" min-width="180" />
-          <el-table-column prop="submitted_at" label="提交时间" width="180" />
-        </el-table>
-      </el-tab-pane>
+      <div v-if="activeTab === 'pending'" class="flex flex-col gap-4">
+        <div role="alert" class="alert alert-info alert-soft">
+          <span>系统已开启双重防重复提交机制（业务层前置校验 + 数据库联合唯一索引约束），每个评价对象仅可评价一次。</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table table-zebra w-full">
+            <thead>
+              <tr>
+                <th>评价任务</th>
+                <th>关联课程</th>
+                <th>评价阶段</th>
+                <th>互评类型</th>
+                <th>可评价对象及状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in myTasks" :key="row.id">
+                <td class="font-medium">{{ row.title }}</td>
+                <td>{{ row.course?.course_name }}</td>
+                <td><span class="badge badge-primary badge-outline">{{ stageText(row.stage) }}</span></td>
+                <td><span class="badge badge-success badge-outline">{{ evalTypeText(row.eval_type) }}</span></td>
+                <td>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      v-for="t in row.targets || []"
+                      :key="t.user_id"
+                      class="btn btn-xs"
+                      :class="t.submitted ? 'btn-disabled' : 'btn-primary'"
+                      :disabled="t.submitted"
+                      @click="openEvalDialog(row, t)"
+                    >
+                      {{ t.real_name }} ({{ t.submitted ? '已评价' : '立即评价' }})
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-      <el-tab-pane label="我收到的评价" name="received">
-        <el-table :data="receivedList" border stripe>
-          <el-table-column label="任务名称" min-width="200">
-            <template #default="{ row }">{{ row.task?.title }}</template>
-          </el-table-column>
-          <el-table-column label="评价人" width="120">
-            <template #default="{ row }">{{ row.is_anonymous ? '匿名用户' : row.evaluator?.real_name }}</template>
-          </el-table-column>
-          <el-table-column prop="total_score" label="得分" width="90" />
-          <el-table-column label="来源" width="110">
-            <template #default="{ row }">
-              <el-tag :type="row.source === 'hardware' ? 'warning' : 'success'">
-                {{ row.source === 'hardware' ? '硬件终端' : '线上网页' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="comment" label="评价反馈" min-width="200" />
-          <el-table-column prop="submitted_at" label="提交时间" width="180" />
-        </el-table>
-      </el-tab-pane>
-    </el-tabs>
+      <div v-if="activeTab === 'submitted'" class="overflow-x-auto">
+        <table class="table table-zebra w-full">
+          <thead>
+            <tr>
+              <th>任务名称</th>
+              <th>被评价人</th>
+              <th>互评类型</th>
+              <th>总分</th>
+              <th>渠道</th>
+              <th>评语</th>
+              <th>提交时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in submittedList" :key="row.id">
+              <td>{{ row.task?.title }}</td>
+              <td>{{ row.target_user?.real_name }}</td>
+              <td>{{ evalTypeText(row.eval_type) }}</td>
+              <td class="font-bold">{{ row.total_score }}</td>
+              <td>
+                <span class="badge badge-sm" :class="row.source === 'hardware' ? 'badge-warning' : 'badge-primary'">
+                  {{ row.source === 'hardware' ? '教室硬件终端' : '线上网页' }}
+                </span>
+              </td>
+              <td>{{ row.comment }}</td>
+              <td class="text-xs">{{ row.submitted_at }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-    <el-dialog v-model="dialogVisible" title="填写教学评价问卷" width="640px">
-      <el-descriptions :column="2" border>
-        <el-descriptions-item label="评价任务">{{ currentTask?.title }}</el-descriptions-item>
-        <el-descriptions-item label="被评价对象">{{ currentTarget?.real_name }} ({{ currentTarget?.user_level }})</el-descriptions-item>
-        <el-descriptions-item label="预计加权总分">
-          <el-tag type="success">{{ previewScore }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="匿名提交">
-          <el-switch v-model="form.is_anonymous" active-text="匿名" inactive-text="实名" />
-        </el-descriptions-item>
-      </el-descriptions>
+      <div v-if="activeTab === 'received'" class="overflow-x-auto">
+        <table class="table table-zebra w-full">
+          <thead>
+            <tr>
+              <th>任务名称</th>
+              <th>评价人</th>
+              <th>得分</th>
+              <th>来源</th>
+              <th>评价反馈</th>
+              <th>提交时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in receivedList" :key="row.id">
+              <td>{{ row.task?.title }}</td>
+              <td>{{ row.is_anonymous ? '匿名用户' : row.evaluator?.real_name }}</td>
+              <td class="font-bold">{{ row.total_score }}</td>
+              <td>
+                <span class="badge badge-sm" :class="row.source === 'hardware' ? 'badge-warning' : 'badge-success'">
+                  {{ row.source === 'hardware' ? '硬件终端' : '线上网页' }}
+                </span>
+              </td>
+              <td>{{ row.comment }}</td>
+              <td class="text-xs">{{ row.submitted_at }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
-      <el-divider content-position="left">指标打分</el-divider>
-      <el-form label-position="top">
-        <el-form-item
-          v-for="(ind, idx) in currentTask?.template?.indicators || []"
-          :key="ind.id"
-          :label="`${idx + 1}. [${ind.dimension}] ${ind.title}（权重 ${(ind.weight * 100).toFixed(0)}%）`"
-        >
-          <el-slider v-model="form.scores[ind.id!]" :min="0" :max="ind.max_score || 100" show-input />
-        </el-form-item>
-        <el-form-item label="综合文字评语">
-          <el-input v-model="form.comment" type="textarea" :rows="3" placeholder="请输入客观建议或评语" />
-        </el-form-item>
-      </el-form>
+    <dialog class="modal" :class="{ 'modal-open': dialogVisible }">
+      <div class="modal-box max-w-2xl">
+        <h3 class="font-bold text-lg mb-3">填写教学评价问卷</h3>
+        <div class="grid grid-cols-2 gap-2 bg-base-200 p-3 rounded-box text-sm mb-4">
+          <div><span class="opacity-60">评价任务：</span>{{ currentTask?.title }}</div>
+          <div><span class="opacity-60">被评价对象：</span>{{ currentTarget?.real_name }} ({{ currentTarget?.user_level }})</div>
+          <div><span class="opacity-60">预计加权总分：</span><span class="badge badge-success">{{ previewScore }}</span></div>
+          <div class="flex items-center gap-2">
+            <span class="opacity-60">匿名提交：</span>
+            <input v-model="form.is_anonymous" type="checkbox" class="toggle toggle-primary toggle-sm" />
+          </div>
+        </div>
 
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确认提交评价</el-button>
-      </template>
-    </el-dialog>
-  </el-card>
+        <div class="flex flex-col gap-3">
+          <div v-for="(ind, idx) in currentTask?.template?.indicators || []" :key="ind.id" class="flex flex-col gap-1">
+            <div class="flex justify-between text-sm font-medium">
+              <span>{{ idx + 1 }}. [{{ ind.dimension }}] {{ ind.title }}（权重 {{ (ind.weight * 100).toFixed(0) }}%）</span>
+              <span class="badge badge-primary badge-outline">{{ form.scores[ind.id!] ?? 90 }} 分</span>
+            </div>
+            <input
+              v-model.number="form.scores[ind.id!]"
+              type="range"
+              min="0"
+              :max="ind.max_score || 100"
+              class="range range-primary range-sm w-full"
+            />
+          </div>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">综合文字评语</legend>
+            <textarea v-model="form.comment" class="textarea textarea-bordered w-full" rows="3" placeholder="请输入客观建议或评语"></textarea>
+          </fieldset>
+        </div>
+
+        <div class="modal-action">
+          <button class="btn" @click="dialogVisible = false">取消</button>
+          <button class="btn btn-primary" :disabled="submitting" @click="submitForm">
+            <span v-if="submitting" class="loading loading-spinner loading-xs"></span>
+            确认提交评价
+          </button>
+        </div>
+      </div>
+    </dialog>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/utils/toast'
 import { evaluationApi } from '@/api/evaluation'
 import type { EvalRecord, EvalTargetDTO, EvalTask } from '@/types/api'
 
@@ -205,7 +237,7 @@ async function submitForm() {
       comment: form.comment,
       is_anonymous: form.is_anonymous
     })
-    ElMessage.success('评价提交成功')
+    toast.success('评价提交成功')
     dialogVisible.value = false
     await loadAll()
   } finally {
